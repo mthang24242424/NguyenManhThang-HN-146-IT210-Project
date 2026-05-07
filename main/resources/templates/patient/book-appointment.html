@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dat lich kham</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container my-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+
+            <div class="d-flex align-items-center mb-4">
+                <a th:href="@{/patient/dashboard}" class="btn btn-outline-secondary btn-sm me-3">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h4 class="fw-bold mb-0">
+                    <i class="bi bi-calendar-plus me-2 text-primary"></i>Dat lich kham
+                </h4>
+            </div>
+
+            <div th:if="${error}" class="alert alert-danger">
+                <i class="bi bi-exclamation-circle me-2"></i>
+                <span th:text="${error}"></span>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+
+                    <form th:action="@{/patient/book-appointment}"
+                          th:object="${appointmentRequest}"
+                          method="post" id="bookingForm">
+
+                        <!-- Buoc 1: Chon chuyen khoa -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="badge bg-primary me-2">1</span>
+                                Chon chuyen khoa <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select form-select-lg"
+                                    id="specialtySelect"
+                                    onchange="loadDoctors(this.value)">
+                                <option value="">-- Chon chuyen khoa --</option>
+                                <option th:each="s : ${specialties}"
+                                        th:value="${s.specialtyId}"
+                                        th:text="${s.name}">Chuyen khoa</option>
+                            </select>
+                        </div>
+
+                        <!-- Buoc 2: Chon bac si -->
+                        <div class="mb-4" id="doctorSection" style="display:none">
+                            <label class="form-label fw-semibold">
+                                <span class="badge bg-primary me-2">2</span>
+                                Chon bac si <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select form-select-lg"
+                                    th:field="*{doctorId}"
+                                    id="doctorSelect"
+                                    onchange="loadDates()"
+                                    th:classappend="${#fields.hasErrors('doctorId')} ? 'is-invalid'">
+                                <option value="">-- Chon bac si --</option>
+                            </select>
+                            <div class="invalid-feedback" th:errors="*{doctorId}"></div>
+                        </div>
+
+                        <!-- Buoc 3: Chon ngay -->
+                        <div class="mb-4" id="dateSection" style="display:none">
+                            <label class="form-label fw-semibold">
+                                <span class="badge bg-primary me-2">3</span>
+                                Chon ngay kham <span class="text-danger">*</span>
+                            </label>
+                            <input type="date" class="form-control form-control-lg"
+                                   id="dateInput"
+                                   onchange="loadSlots()"
+                                   th:min="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}">
+                        </div>
+
+                        <!-- Buoc 4: Chon gio -->
+                        <div class="mb-4" id="slotSection" style="display:none">
+                            <label class="form-label fw-semibold">
+                                <span class="badge bg-primary me-2">4</span>
+                                Chon khung gio <span class="text-danger">*</span>
+                            </label>
+                            <div id="slotContainer" class="d-flex flex-wrap gap-2">
+                            </div>
+                            <!-- Hidden field luu appointmentTime -->
+                            <input type="hidden" th:field="*{appointmentTime}"
+                                   id="appointmentTimeInput">
+                            <div th:if="${#fields.hasErrors('appointmentTime')}"
+                                 class="text-danger small mt-1"
+                                 th:errors="*{appointmentTime}"></div>
+                        </div>
+
+                        <!-- Ly do kham -->
+                        <div class="mb-4" id="reasonSection" style="display:none">
+                            <label class="form-label fw-semibold">
+                                Ly do kham (tuy chon)
+                            </label>
+                            <textarea class="form-control" th:field="*{reason}"
+                                      rows="3" placeholder="Mo ta trieu chung..."></textarea>
+                        </div>
+
+                        <!-- Submit -->
+                        <div id="submitSection" style="display:none">
+                            <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold">
+                                <i class="bi bi-calendar-check me-2"></i>Xac nhan dat lich
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Buoc 2: Load danh sach bac si theo chuyen khoa
+    function loadDoctors(specialtyId) {
+        const doctorSection = document.getElementById('doctorSection');
+        const doctorSelect = document.getElementById('doctorSelect');
+
+        if (!specialtyId) {
+            doctorSection.style.display = 'none';
+            return;
+        }
+
+        fetch(`/patient/doctors?specialtyId=${specialtyId}`)
+            .then(res => res.json())
+            .then(doctors => {
+                doctorSelect.innerHTML = '<option value="">-- Chon bac si --</option>';
+                doctors.forEach(d => {
+                    const name = d.user?.userProfile?.fullName || d.user?.username || 'Bac si';
+                    doctorSelect.innerHTML +=
+                        `<option value="${d.doctorId}">${name} (${d.experienceYears || 0} nam KN)</option>`;
+                });
+                doctorSection.style.display = 'block';
+
+                // Reset cac buoc phia sau
+                document.getElementById('dateSection').style.display = 'none';
+                document.getElementById('slotSection').style.display = 'none';
+                document.getElementById('reasonSection').style.display = 'none';
+                document.getElementById('submitSection').style.display = 'none';
+            })
+            .catch(err => console.error('Loi load bac si:', err));
+    }
+
+    // Buoc 3: Hien thi input chon ngay
+    function loadDates() {
+        const doctorId = document.getElementById('doctorSelect').value;
+        if (!doctorId) return;
+
+        const dateSection = document.getElementById('dateSection');
+        const dateInput = document.getElementById('dateInput');
+
+        // Set min date = hom nay
+        const today = new Date().toISOString().split('T')[0];
+        dateInput.min = today;
+        dateInput.value = '';
+        dateSection.style.display = 'block';
+
+        // Reset buoc phia sau
+        document.getElementById('slotSection').style.display = 'none';
+        document.getElementById('reasonSection').style.display = 'none';
+        document.getElementById('submitSection').style.display = 'none';
+    }
+
+    // Buoc 4: Load slot con trong
+    function loadSlots() {
+        const doctorId = document.getElementById('doctorSelect').value;
+        const dateValue = document.getElementById('dateInput').value;
+
+        if (!doctorId || !dateValue) return;
+
+        const dateTime = dateValue + 'T00:00:00';
+
+        fetch(`/patient/available-slots?doctorId=${doctorId}&date=${dateTime}`)
+            .then(res => res.json())
+            .then(slots => {
+                const container = document.getElementById('slotContainer');
+                container.innerHTML = '';
+
+                if (slots.length === 0) {
+                    container.innerHTML =
+                        '<p class="text-muted">Khong con slot trong trong ngay nay</p>';
+                    document.getElementById('slotSection').style.display = 'block';
+                    return;
+                }
+
+                slots.forEach(slot => {
+                    const time = new Date(slot);
+                    const timeStr = time.toLocaleTimeString('vi-VN',
+                        { hour: '2-digit', minute: '2-digit' });
+                    const isoStr = slot;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-outline-primary slot-btn';
+                    btn.textContent = timeStr;
+                    btn.dataset.value = isoStr;
+                    btn.onclick = () => selectSlot(btn, isoStr);
+                    container.appendChild(btn);
+                });
+
+                document.getElementById('slotSection').style.display = 'block';
+                document.getElementById('reasonSection').style.display = 'none';
+                document.getElementById('submitSection').style.display = 'none';
+            })
+            .catch(err => console.error('Loi load slots:', err));
+    }
+
+    // Chon slot gio
+    function selectSlot(btn, value) {
+        // Bỏ chọn các nút khác
+        document.querySelectorAll('.slot-btn').forEach(b => {
+            b.classList.remove('btn-primary');
+            b.classList.add('btn-outline-primary');
+        });
+
+        // Chọn nút hiện tại
+        btn.classList.remove('btn-outline-primary');
+        btn.classList.add('btn-primary');
+
+        // Gán giá trị vào hidden field
+        document.getElementById('appointmentTimeInput').value = value;
+
+        // Hiện phần lý do và submit
+        document.getElementById('reasonSection').style.display = 'block';
+        document.getElementById('submitSection').style.display = 'block';
+    }
+</script>
+</body>
+</html>

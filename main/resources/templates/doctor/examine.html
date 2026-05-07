@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kham benh</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container my-4">
+    <div class="row justify-content-center">
+        <div class="col-md-9">
+
+            <div class="d-flex align-items-center mb-4">
+                <a th:href="@{/doctor/dashboard}"
+                   class="btn btn-outline-secondary btn-sm me-3">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h4 class="fw-bold mb-0">
+                    <i class="bi bi-stethoscope me-2 text-primary"></i>Kham benh
+                </h4>
+            </div>
+
+            <div th:if="${error}" class="alert alert-danger">
+                <i class="bi bi-exclamation-circle me-2"></i>
+                <span th:text="${error}"></span>
+            </div>
+
+            <form th:action="@{/doctor/examine}"
+                  th:object="${medicalRecordRequest}"
+                  method="post" id="examineForm">
+
+                <!-- Hidden appointmentId -->
+                <input type="hidden" th:field="*{appointmentId}">
+
+                <!-- Chan doan -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-0 pt-3 px-4">
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-clipboard2-pulse me-2 text-primary"></i>
+                            Ket qua chan doan
+                        </h6>
+                    </div>
+                    <div class="card-body px-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                Chan doan <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control"
+                                      th:field="*{diagnosis}"
+                                      th:classappend="${#fields.hasErrors('diagnosis')} ? 'is-invalid'"
+                                      rows="3"
+                                      placeholder="Nhap chan doan..."></textarea>
+                            <div class="invalid-feedback"
+                                 th:errors="*{diagnosis}"></div>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label fw-semibold">Ghi chu them</label>
+                            <textarea class="form-control"
+                                      th:field="*{notes}"
+                                      rows="2"
+                                      placeholder="Ghi chu them (neu co)..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Don thuoc -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-0 pt-3 px-4 d-flex justify-content-between">
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-capsule me-2 text-success"></i>Ke don thuoc
+                        </h6>
+                        <button type="button" class="btn btn-success btn-sm"
+                                onclick="addMedicineRow()">
+                            <i class="bi bi-plus-circle me-1"></i>Them thuoc
+                        </button>
+                    </div>
+                    <div class="card-body px-4">
+
+                        <div th:if="${#fields.hasErrors('medicines')}"
+                             class="alert alert-danger py-2">
+                            <span th:errors="*{medicines}"></span>
+                        </div>
+
+                        <div id="medicineRows">
+                            <!-- Row thuoc dau tien -->
+                            <div class="medicine-row row g-2 mb-3 align-items-end"
+                                 id="medicineRow0">
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-semibold">Thuoc</label>
+                                    <select class="form-select"
+                                            name="medicines[0].medicineId" required>
+                                        <option value="">-- Chon thuoc --</option>
+                                        <option th:each="m : ${medicines}"
+                                                th:value="${m.medicineId}"
+                                                th:text="${m.name} + ' (' + ${m.unit} + ') - Con: ' + ${m.stockQuantity}">
+                                            Thuoc A
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-semibold">So luong</label>
+                                    <input type="number" class="form-control"
+                                           name="medicines[0].quantity"
+                                           min="1" value="1" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold">Lieu dung</label>
+                                    <input type="text" class="form-control"
+                                           name="medicines[0].dosage"
+                                           placeholder="VD: 2 vien/ngay" required>
+                                </div>
+                                <div class="col-md-1">
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm w-100"
+                                            onclick="removeMedicineRow(0)"
+                                            title="Xoa">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Xet nghiem -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-0 pt-3 px-4">
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-clipboard2-check me-2 text-warning"></i>
+                            Chi dinh xet nghiem (tuy chon)
+                        </h6>
+                    </div>
+                    <div class="card-body px-4">
+                        <div class="row g-2">
+                            <div th:each="tt, stat : ${testTypes}"
+                                 class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           name="testTypeIds"
+                                           th:value="${tt.testTypeId}"
+                                           th:id="'test_' + ${tt.testTypeId}">
+                                    <label class="form-check-label"
+                                           th:for="'test_' + ${tt.testTypeId}"
+                                           th:text="${tt.name}">
+                                        Xet nghiem mau
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit -->
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                    <a th:href="@{/doctor/dashboard}"
+                       class="btn btn-outline-secondary px-4">
+                        <i class="bi bi-x-circle me-2"></i>Huy
+                    </a>
+                    <button type="submit" class="btn btn-primary px-5 fw-semibold">
+                        <i class="bi bi-save me-2"></i>Luu ket qua kham
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+<footer class="bg-light text-center text-muted py-3 mt-5 border-top">
+    <small>&copy; 2024 Smart Healthcare Platform</small>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    const medicines = /*[[${medicines}]]*/ [];
+    let rowCount = 1;
+
+    function addMedicineRow() {
+        const idx = rowCount++;
+        const container = document.getElementById('medicineRows');
+
+        let options = '<option value="">-- Chon thuoc --</option>';
+        medicines.forEach(m => {
+            options += `<option value="${m.medicineId}">
+                ${m.name} (${m.unit || ''}) - Con: ${m.stockQuantity}
+            </option>`;
+        });
+
+        const row = `
+        <div class="medicine-row row g-2 mb-3 align-items-end" id="medicineRow${idx}">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Thuoc</label>
+                <select class="form-select" name="medicines[${idx}].medicineId" required>
+                    ${options}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">So luong</label>
+                <input type="number" class="form-control"
+                       name="medicines[${idx}].quantity" min="1" value="1" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Lieu dung</label>
+                <input type="text" class="form-control"
+                       name="medicines[${idx}].dosage"
+                       placeholder="VD: 2 vien/ngay" required>
+            </div>
+            <div class="col-md-1">
+                <button type="button"
+                        class="btn btn-outline-danger btn-sm w-100"
+                        onclick="removeMedicineRow(${idx})" title="Xoa">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+        </div>`;
+        container.insertAdjacentHTML('beforeend', row);
+    }
+
+    function removeMedicineRow(idx) {
+        const row = document.getElementById(`medicineRow${idx}`);
+        if (row) row.remove();
+    }
+</script>
+</body>
+</html>
